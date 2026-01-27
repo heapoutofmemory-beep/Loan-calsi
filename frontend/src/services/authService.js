@@ -1,0 +1,115 @@
+import axios from 'axios';
+
+const API_URL = window.API_BASE_URL || process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+
+export const authService = {
+  // Unified login endpoint - handles both user and admin login
+  login: async (email, password, isAdmin = false) => {
+    try {
+      const response = await axios.post(`${API_URL}/auth/login`, {
+        email,
+        password,
+        isAdmin,
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Register with email and password (creates profile after user is created by Firebase)
+  register: async (email, password, displayName, uid) => {
+    try {
+      const response = await axios.post(`${API_URL}/auth/register-profile`, {
+        uid,
+        email,
+        displayName,
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Login with Google ID token
+  googleLogin: async (idToken) => {
+    try {
+      const response = await axios.post(`${API_URL}/auth/google-login`, {
+        idToken,
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Get user profile
+  getUserProfile: async (token) => {
+    try {
+      const response = await axios.get(`${API_URL}/users/profile`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Update user profile
+  updateProfile: async (token, profileData) => {
+    try {
+      const response = await axios.put(`${API_URL}/users/profile`, profileData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Delete account
+  deleteAccount: async (token) => {
+    try {
+      const response = await axios.delete(`${API_URL}/users/account`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Get all users (admin only)
+  getAllUsers: async (token) => {
+    try {
+      const response = await axios.get(`${API_URL}/users/all`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Logout
+  logout: async (token) => {
+    try {
+      const response = await axios.post(`${API_URL}/auth/logout`, {}, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+};

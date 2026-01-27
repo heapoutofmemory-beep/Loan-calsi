@@ -1,0 +1,50 @@
+{
+  "name": "loanlogic",
+  "version": "1.0.0",
+  "description": "LoanLogic - Full-stack Loan Management with Node.js backend and React frontend",
+  "main": "backend/server.js",
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
+  },
+  "scripts": {
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install && cd ..",
+    "install:backend": "cd backend && npm install",
+    "install:frontend": "cd frontend && npm install",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "cd frontend && npm run build",
+    "build:backend": "echo 'Backend requires no build'",
+    "start": "npm run build:frontend && cd backend && npm start",
+    "dev": "npm run dev:concurrent",
+    "dev:concurrent": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm start",
+    "dev:backend-only": "cd backend && npm run dev",
+    "test": "npm run test:frontend && npm run test:backend",
+    "test:frontend": "cd frontend && npm test -- --watchAll=false",
+    "test:backend": "echo 'No backend tests configured'",
+    "lint": "npm run lint:frontend",
+    "lint:frontend": "cd frontend && npm run test -- --passWithNoTests",
+    "clean": "npm run clean:frontend && npm run clean:backend",
+    "clean:frontend": "cd frontend && rm -rf node_modules build package-lock.json",
+    "clean:backend": "cd backend && rm -rf node_modules package-lock.json",
+    "clean:all": "npm run clean && rm -rf node_modules package-lock.json"
+  },
+  "devDependencies": {
+    "concurrently": "^7.6.0"
+  },
+  "keywords": [
+    "loan",
+    "calculator",
+    "firebase",
+    "react",
+    "node",
+    "express"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/loan-calculator.git"
+  }
+}
