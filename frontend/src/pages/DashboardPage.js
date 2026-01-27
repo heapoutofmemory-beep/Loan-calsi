@@ -70,14 +70,14 @@ const DashboardPage = () => {
     }
   };
 
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     try {
       await logout();
       navigate('/');
     } catch (error) {
       alert('Logout failed: ' + error.message);
     }
-  };
+  }, [logout, navigate]);
 
   const filteredUsers = users.filter(
     (u) =>
