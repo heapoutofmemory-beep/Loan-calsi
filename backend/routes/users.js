@@ -34,7 +34,21 @@ router.get('/all', authenticateToken, async (req, res) => {
     const users = [];
     
     usersSnapshot.forEach((doc) => {
-      users.push(doc.data());
+      const userData = doc.data();
+      const convertedUser = { ...userData }; // Start with a copy of all data
+
+      // Convert Timestamp fields if they exist and are Firestore Timestamps
+      if (convertedUser.createdAt && typeof convertedUser.createdAt.toDate === 'function') {
+        convertedUser.createdAt = convertedUser.createdAt.toDate().toISOString();
+      }
+      if (convertedUser.updatedAt && typeof convertedUser.updatedAt.toDate === 'function') {
+        convertedUser.updatedAt = convertedUser.updatedAt.toDate().toISOString();
+      }
+      if (convertedUser.lastLogin && typeof convertedUser.lastLogin.toDate === 'function') {
+        convertedUser.lastLogin = convertedUser.lastLogin.toDate().toISOString();
+      }
+
+      users.push(convertedUser);
     });
 
     res.json({

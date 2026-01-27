@@ -148,9 +148,9 @@ const DashboardPage = () => {
                         <th>Name</th>
                         <th>Email</th>
                         <th>Role</th>
-                        <th>Created Date</th>
-                        <th>Last Login</th>
-                      </tr>
+                                              <th>Created Date</th>
+                                              <th>Last Login</th>
+                                              <th>Last Updated</th>                      </tr>
                     </thead>
                     <tbody>
                       {filteredUsers.map((u) => (
@@ -167,6 +167,7 @@ const DashboardPage = () => {
                           </td>
                           <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                           <td>{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'}</td>
+                          <td>{u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : 'Never'}</td>
                         </tr>
                       ))}
                     </tbody>
