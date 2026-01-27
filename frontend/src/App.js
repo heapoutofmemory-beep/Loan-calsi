@@ -3,7 +3,6 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import AdminDashboard from './pages/AdminDashboard';
 import './App.css';
 
 const ProtectedRoute = ({ children }) => {
@@ -14,16 +13,6 @@ const ProtectedRoute = ({ children }) => {
   }
 
   return isAuthenticated ? children : <Navigate to="/" />;
-};
-
-const AdminRoute = ({ children }) => {
-  const { role, loading } = useAuth();
-
-  if (loading) {
-    return <div className="loading">Loading...</div>;
-  }
-
-  return role === 'admin' ? children : <Navigate to="/" />;
 };
 
 const App = () => {
@@ -38,14 +27,6 @@ const App = () => {
               <ProtectedRoute>
                 <DashboardPage />
               </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <AdminRoute>
-                <AdminDashboard />
-              </AdminRoute>
             }
           />
           <Route path="*" element={<Navigate to="/" />} />

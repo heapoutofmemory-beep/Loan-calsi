@@ -104,37 +104,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Admin login (deprecated - use emailLogin with isAdmin=true)
-  const adminLogin = async (email, adminPassword) => {
-    try {
-      setLoading(true);
-      
-      // Login on backend
-      const loginData = await authService.login(email, adminPassword, true);
-      
-      // Store admin data locally
-      setUser({
-        uid: loginData.uid,
-        email: loginData.email,
-        displayName: loginData.displayName,
-        photoURL: loginData.photoURL,
-      });
-      setRole('admin');
-      
-      // Create a fake token for admin
-      const fakeToken = btoa(`${email}:admin`);
-      setIdToken(fakeToken);
-      localStorage.setItem('idToken', fakeToken);
-      localStorage.setItem('userRole', 'admin');
-      
-      return loginData;
-    } catch (error) {
-      console.error('Admin login error:', error);
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
+
 
   // Handle Sign-Out
   const logout = async () => {
@@ -245,7 +215,6 @@ export const AuthProvider = ({ children }) => {
     signInWithGoogle,
     register,
     emailLogin,
-    adminLogin,
     logout,
     isAuthenticated: !!user,
   };
