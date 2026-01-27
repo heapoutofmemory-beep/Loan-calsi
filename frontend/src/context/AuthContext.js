@@ -18,6 +18,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [idToken, setIdToken] = useState(null);
   const [role, setRole] = useState('user');
+  const [permissions, setPermissions] = useState([]);
 
   const googleProvider = new GoogleAuthProvider();
 
@@ -47,7 +48,7 @@ export const AuthProvider = ({ children }) => {
       await updateProfile(user, { displayName });
       
       // Create profile on backend
-      await authService.register(email, password, displayName, user.uid);
+      const registerData = await authService.register(email, password, displayName, user.uid);
       
       const token = await user.getIdToken();
       setIdToken(token);
@@ -57,8 +58,13 @@ export const AuthProvider = ({ children }) => {
         displayName: displayName,
         photoURL: null,
       });
+      setRole(registerData.role || 'user');
+      setPermissions(registerData.permissions || []);
       
       localStorage.setItem('idToken', token);
+      localStorage.setItem('userRole', registerData.role || 'user');
+      localStorage.setItem('userPermissions', JSON.stringify(registerData.permissions || []));
+      
       return { uid: user.uid, email, displayName };
     } catch (error) {
       console.error('Registration error:', error);
@@ -91,9 +97,12 @@ export const AuthProvider = ({ children }) => {
       });
       
       const userRole = loginData.role || 'user';
+      const userPermissions = loginData.permissions || [];
       setRole(userRole);
+      setPermissions(userPermissions);
       localStorage.setItem('idToken', token);
       localStorage.setItem('userRole', userRole);
+      localStorage.setItem('userPermissions', JSON.stringify(userPermissions));
       
       return loginData;
     } catch (error) {
@@ -117,8 +126,10 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       setIdToken(null);
       setRole('user');
+      setPermissions([]); // Clear permissions on logout
       localStorage.removeItem('idToken');
       localStorage.removeItem('userRole');
+      localStorage.removeItem('userPermissions');
     } catch (error) {
       console.error('Logout error:', error);
       throw error;
@@ -131,10 +142,12 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const handleAuthState = async () => {
       try {
-        // Check if admin is logged in
+        // Check if role and permissions are in localStorage
         const savedRole = localStorage.getItem('userRole');
-        if (savedRole === 'admin') {
-          setRole('admin');
+        const savedPermissions = localStorage.getItem('userPermissions');
+        if (savedRole && savedPermissions) {
+          setRole(savedRole);
+          setPermissions(JSON.parse(savedPermissions));
           setLoading(false);
           return;
         }
@@ -148,16 +161,20 @@ export const AuthProvider = ({ children }) => {
           // Call backend to create user and get profile
           const profile = await authService.googleLogin(token);
           
-          // Set user with data from login response (which includes user info)
+          // Set user with data from login response (which includes user info and permissions)
           setUser({
             uid: profile.uid,
             email: profile.email,
             displayName: profile.displayName,
             photoURL: profile.photoURL,
           });
-          setRole('user');
+          const userRole = profile.role || 'user';
+          const userPermissions = profile.permissions || [];
+          setRole(userRole);
+          setPermissions(userPermissions);
           localStorage.setItem('idToken', token);
-          localStorage.setItem('userRole', 'user');
+          localStorage.setItem('userRole', userRole);
+          localStorage.setItem('userPermissions', JSON.stringify(userPermissions));
         }
       } catch (error) {
         console.error('Redirect result error:', error);
@@ -177,7 +194,10 @@ export const AuthProvider = ({ children }) => {
           try {
             const profile = await authService.getUserProfile(token);
             setUser(profile);
-            setRole(profile.role || 'user');
+            const userRole = profile.role || 'user';
+            const userPermissions = profile.permissions || [];
+            setRole(userRole);
+            setPermissions(userPermissions);
           } catch (error) {
             // If profile doesn't exist, use basic Firebase user info
             setUser({
@@ -187,15 +207,22 @@ export const AuthProvider = ({ children }) => {
               photoURL: currentUser.photoURL,
             });
             setRole('user');
+            // getPermissionsByRole is a backend function, should not be called directly here.
+            // If permissions are not part of user profile, default to user permissions.
+            // This assumes a default set of permissions for unprivileged users.
+            setPermissions([]); 
           }
           localStorage.setItem('idToken', token);
-          localStorage.setItem('userRole', 'user');
+          localStorage.setItem('userRole', role); // Use the role from state
+          localStorage.setItem('userPermissions', JSON.stringify(permissions)); // Use permissions from state
         } else {
           setUser(null);
           setIdToken(null);
           setRole('user');
+          setPermissions([]); // Clear permissions on logout
           localStorage.removeItem('idToken');
           localStorage.removeItem('userRole');
+          localStorage.removeItem('userPermissions');
         }
       } catch (error) {
         console.error('Auth state error:', error);
@@ -212,6 +239,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     idToken,
     role,
+    permissions, // Export permissions
     signInWithGoogle,
     register,
     emailLogin,

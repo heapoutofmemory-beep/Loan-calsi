@@ -19,7 +19,7 @@ import {
 } from 'react-bootstrap';
 
 const DashboardPage = () => {
-  const { user, idToken, logout, loading, role } = useAuth();
+  const { user, idToken, logout, loading, role, permissions } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [adminLoading, setAdminLoading] = useState(true);
@@ -44,6 +44,28 @@ const DashboardPage = () => {
       setError(err.error || 'Failed to fetch users');
     } finally {
       setAdminLoading(false);
+    }
+  };
+
+  const handleRoleChange = async (targetUserId, newRole) => {
+    if (!idToken) {
+      setError('Authentication token not found. Please log in again.');
+      return;
+    }
+    if (user.uid === targetUserId) {
+        setError("You cannot change your own role.");
+        return;
+    }
+
+    try {
+      setError('');
+      await authService.updateUserRole(idToken, targetUserId, newRole);
+      // Refresh user list to reflect changes
+      await fetchAllUsers();
+      // Optionally, show a success message
+    } catch (err) {
+      console.error('Error updating user role:', err);
+      setError(err.error || 'Failed to update user role');
     }
   };
 
@@ -148,9 +170,11 @@ const DashboardPage = () => {
                         <th>Name</th>
                         <th>Email</th>
                         <th>Role</th>
-                                              <th>Created Date</th>
-                                              <th>Last Login</th>
-                                              <th>Last Updated</th>                      </tr>
+                        <th>Created Date</th>
+                        <th>Last Login</th>
+                        <th>Last Updated</th>
+                        {permissions.includes('canEditUserRole') && <th>Actions</th>}
+                      </tr>
                     </thead>
                     <tbody>
                       {filteredUsers.map((u) => (
@@ -168,6 +192,19 @@ const DashboardPage = () => {
                           <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                           <td>{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'}</td>
                           <td>{u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : 'Never'}</td>
+                          {permissions.includes('canEditUserRole') && (
+                            <td> {/* New column for actions */}
+                              <Form.Select
+                                value={u.role}
+                                onChange={(e) => handleRoleChange(u.uid, e.target.value)}
+                                disabled={adminLoading || user.uid === u.uid} // Disable if loading or changing own role
+                                size="sm"
+                              >
+                                <option value="user">User</option>
+                                <option value="admin">Admin</option>
+                              </Form.Select>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>

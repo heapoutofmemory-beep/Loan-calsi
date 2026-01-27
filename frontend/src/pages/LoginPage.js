@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Tabs, Tab, Alert, Spinner } from 'react-bootstrap';
 
 
 const LoginPage = () => {
-  const { signInWithGoogle, register, emailLogin, loading } = useAuth();
+  const { signInWithGoogle, register, emailLogin, loading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [key, setKey] = useState('login');
   const [email, setEmail] = useState('');
@@ -13,11 +13,17 @@ const LoginPage = () => {
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (isAuthenticated && !loading) {
+      navigate('/dashboard');
+    }
+  }, [isAuthenticated, loading, navigate]);
+
   const handleGoogleLogin = async () => {
     try {
       setError('');
       await signInWithGoogle();
-      navigate('/dashboard');
+      // Navigation will be handled by the useEffect hook
     } catch (error) {
       setError('Google login failed: ' + error.message);
     }
@@ -32,7 +38,7 @@ const LoginPage = () => {
         return;
       }
       await emailLogin(email, password, false);
-      navigate('/dashboard');
+      // Navigation will be handled by the useEffect hook
     } catch (error) {
       setError(error.error || error.message || 'Login failed');
     }
@@ -51,9 +57,28 @@ const LoginPage = () => {
         return;
       }
       await register(email, password, displayName);
-      navigate('/dashboard');
+      // Navigation will be handled by the useEffect hook
     } catch (error) {
-      setError(error.error || error.message || 'Registration failed');
+      let errorMessage = 'Registration failed';
+      if (error.code) {
+        switch (error.code) {
+          case 'auth/email-already-in-use':
+            errorMessage = 'The email address is already in use by another account.';
+            break;
+          case 'auth/invalid-email':
+            errorMessage = 'The email address is not valid.';
+            break;
+          case 'auth/weak-password':
+            errorMessage = 'The password is too weak. Please use a stronger password.';
+            break;
+          default:
+            errorMessage = error.message; // Fallback to Firebase's message
+        }
+      } else if (error.message) {
+        // Handle custom messages from backend if any, or general errors
+        errorMessage = error.message;
+      }
+      setError(errorMessage);
     }
   };
 

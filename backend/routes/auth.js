@@ -2,6 +2,29 @@ const express = require('express');
 const router = express.Router();
 const { auth, db } = require('../config/firebase');
 
+const userPermissions = [
+  "canAccessLoanCalculator",
+  "canUploadFiles",
+  "canDownloadFiles",
+  "canDeleteOwnFiles" // More granular permission for file management
+];
+
+const adminPermissions = [
+  ...userPermissions, // Admins inherit all user permissions
+  "canViewAllUsers",
+  "canEditUserRole",
+  "canDeleteUser",
+  "canManageRoles", // For future role definition
+  "canAccessReports" // For future reporting module
+];
+
+const getPermissionsByRole = (role) => {
+  if (role === 'admin') {
+    return adminPermissions;
+  }
+  return userPermissions; // Default to user permissions
+};
+
 // Unified login endpoint - handles both user and admin login
 router.post('/login', async (req, res) => {
   try {
@@ -57,6 +80,7 @@ router.post('/login', async (req, res) => {
         displayName: 'Administrator',
         role: 'admin',
         photoURL: null,
+        permissions: getPermissionsByRole('admin'), // Include permissions
         message: 'Admin login successful',
       });
     }
@@ -70,6 +94,7 @@ router.post('/login', async (req, res) => {
 
     const userData = usersSnapshot.docs[0].data();
     const uid = userData.uid;
+    const userRole = userData.role || 'user'; // Get the user's role
 
     // Update last login
     await db.collection('users').doc(uid).update({
@@ -82,7 +107,8 @@ router.post('/login', async (req, res) => {
       email: userData.email,
       displayName: userData.displayName,
       photoURL: userData.photoURL,
-      role: userData.role || 'user',
+      role: userRole, // Use the determined role
+      permissions: getPermissionsByRole(userRole), // Include permissions
       message: 'Login successful',
     });
   } catch (error) {
@@ -137,7 +163,8 @@ router.post('/google-login', async (req, res) => {
       email,
       displayName,
       photoURL,
-      role: userRole || 'user',
+      role: userRole,
+      permissions: getPermissionsByRole(userRole), // Include permissions
       message: 'Login successful',
     });
   } catch (error) {
@@ -172,6 +199,7 @@ router.post('/register-profile', async (req, res) => {
       email,
       displayName: displayName || email.split('@')[0],
       role: 'user',
+      permissions: getPermissionsByRole('user'), // Include permissions
       message: 'Profile created successfully',
     });
   } catch (error) {

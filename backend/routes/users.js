@@ -22,11 +22,9 @@ router.get('/profile', authenticateToken, async (req, res) => {
 // Get all users (admin only)
 router.get('/all', authenticateToken, async (req, res) => {
   try {
-    // Check if user is admin
-    const userDoc = await db.collection('users').doc(req.userId).get();
-    
-    if (!userDoc.exists || userDoc.data().role !== 'admin') {
-      return res.status(403).json({ error: 'Admin access required' });
+    // Check if user has permission to view all users
+    if (!req.userPermissions.includes('canViewAllUsers')) {
+      return res.status(403).json({ error: 'Permission denied: Not authorized to view all users' });
     }
 
     // Fetch all users
@@ -88,6 +86,39 @@ router.delete('/account', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Error deleting account:', error);
     res.status(500).json({ error: 'Failed to delete account' });
+  }
+});
+
+// Update user role (admin only)
+router.put('/:userId/role', authenticateToken, async (req, res) => {
+  try {
+    // Check if user has permission to edit user roles
+    if (!req.userPermissions.includes('canEditUserRole')) {
+      return res.status(403).json({ error: 'Permission denied: Not authorized to edit user roles' });
+    }
+
+    const { role } = req.body; // New role to assign
+    const targetUserId = req.params.userId; // User whose role is being updated
+
+    // 2. Validate the new role
+    if (!role || (role !== 'admin' && role !== 'user')) {
+      return res.status(400).json({ error: 'Invalid role specified. Role must be "admin" or "user".' });
+    }
+
+    // 3. Prevent admin from changing their own role via this endpoint (optional, but good practice)
+    if (req.userId === targetUserId) {
+        return res.status(400).json({ error: 'Admins cannot change their own role via this endpoint.' });
+    }
+
+    // 4. Update the target user's role in Firestore
+    const userRef = db.collection('users').doc(targetUserId);
+    await userRef.update({ role: role, updatedAt: new Date() });
+
+    res.json({ success: true, message: `User ${targetUserId} role updated to ${role}.` });
+
+  } catch (error) {
+    console.error('Error updating user role:', error);
+    res.status(500).json({ error: 'Failed to update user role' });
   }
 });
 

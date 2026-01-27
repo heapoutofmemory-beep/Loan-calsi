@@ -99,6 +99,20 @@ export const authService = {
     }
   },
 
+  // Update user role (admin only)
+  updateUserRole: async (token, userId, role) => {
+    try {
+      const response = await axios.put(`${API_URL}/users/${userId}/role`, { role }, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
   // Logout
   logout: async (token) => {
     try {
