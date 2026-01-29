@@ -29,77 +29,22 @@ const getPermissionsByRole = (role) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password, isAdmin } = req.body;
+    console.log('Login attempt:', { email, password });
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password required' });
     }
 
-    // Admin login path
-    if (isAdmin) {
-      const adminEmail = process.env.ADMIN_EMAIL || 'admin@loanlogic.com';
-      const adminPasswordHash = process.env.ADMIN_PASSWORD || 'admin@123';
-
-      // Check admin credentials
-      if (email !== adminEmail || password !== adminPasswordHash) {
-        return res.status(401).json({ error: 'Invalid admin credentials' });
-      }
-
-      // Check if admin user exists in Firestore, if not create it
-      const adminUsersSnapshot = await db.collection('users').where('email', '==', adminEmail).limit(1).get();
-      
-      let adminUid;
-      if (adminUsersSnapshot.empty) {
-        // Create admin user
-        const newAdminRef = await db.collection('users').add({
-          email: adminEmail,
-          displayName: 'Administrator',
-          photoURL: null,
-          role: 'admin',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          lastLogin: new Date(),
-        });
-        adminUid = newAdminRef.id;
-        
-        // Update with uid
-        await newAdminRef.update({ uid: adminUid });
-      } else {
-        const adminData = adminUsersSnapshot.docs[0].data();
-        adminUid = adminData.uid;
-        
-        // Update last login
-        await db.collection('users').doc(adminUid).update({
-          lastLogin: new Date(),
-        });
-      }
-
-      return res.json({
-        success: true,
-        uid: adminUid,
-        email: adminEmail,
-        displayName: 'Administrator',
-        role: 'admin',
-        photoURL: null,
-        permissions: getPermissionsByRole('admin'), // Include permissions
-        message: 'Admin login successful',
-      });
-    }
-
+    db.collection("_health").limit(1).get()
+      .then(() => console.log("🔥 Firestore access OK"))
+      .catch(err => console.error("❌ Firestore access failed", err));
     // Regular user login path
     const usersSnapshot = await db.collection('users').where('email', '==', email).limit(1).get();
-
-    if (usersSnapshot.empty) {
-      return res.status(404).json({ error: 'User not found. Please register first.' });
-    }
 
     const userData = usersSnapshot.docs[0].data();
     const uid = userData.uid;
     const userRole = userData.role || 'user'; // Get the user's role
 
-    // Update last login
-    await db.collection('users').doc(uid).update({
-      lastLogin: new Date(),
-    });
 
     res.json({
       success: true,
@@ -211,6 +156,30 @@ router.post('/register-profile', async (req, res) => {
 // Logout (optional - mainly for frontend)
 router.post('/logout', (req, res) => {
   res.json({ success: true, message: 'Logout successful' });
+});
+
+// Session login endpoint - creates a session cookie
+router.post('/sessionLogin', async (req, res) => {
+  const idToken = req.body.idToken;
+  // Set session expiration to 5 days.
+  const expiresIn = 60 * 60 * 24 * 5 * 1000;
+
+  try {
+    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
+    // Set cookie policy for session cookie.
+    const options = { maxAge: expiresIn, httpOnly: true, secure: true, sameSite: 'Strict' };
+    res.cookie('session', sessionCookie, options);
+    res.status(200).send({ status: 'success', message: 'Session cookie set' });
+  } catch (error) {
+    console.error('Error creating session cookie:', error);
+    res.status(401).send({ status: 'error', message: 'Unauthorized: Failed to create session cookie' });
+  }
+});
+
+// Session logout endpoint - clears the session cookie
+router.post('/sessionLogout', (req, res) => {
+  res.clearCookie('session');
+  res.status(200).send({ status: 'success', message: 'Session cookie cleared' });
 });
 
 module.exports = router;

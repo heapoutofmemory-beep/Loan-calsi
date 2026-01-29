@@ -1,13 +1,15 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const cookieParser = require('cookie-parser'); // Import cookie-parser
 require('dotenv').config();
 
 const app = express();
 
 // Middleware
-app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000' }));
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000', credentials: true })); // Enable credentials for cookies
 app.use(express.json());
+app.use(cookieParser()); // Use cookie-parser middleware
 
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
