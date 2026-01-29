@@ -10,7 +10,7 @@ const StorageService = {
       formData.append('path', path);
 
       const response = await axios.post(
-        `${process.env.REACT_APP_API_URL}/storage/upload`,
+        `${window.API_BASE_URL}/storage/upload`,
         formData,
         {
           headers: {
@@ -30,7 +30,7 @@ const StorageService = {
   downloadFile: async (filePath, token) => {
     try {
       const response = await axios.get(
-        `${process.env.REACT_APP_API_URL}/storage/download`,
+    const downloadUrl = `${window.API_BASE_URL}/storage/download`;
         {
           params: { path: filePath },
           headers: {
@@ -50,7 +50,7 @@ const StorageService = {
   deleteFile: async (filePath, token) => {
     try {
       const response = await axios.delete(
-        `${process.env.REACT_APP_API_URL}/storage/delete`,
+    const deleteUrl = `${window.API_BASE_URL}/storage/delete`;
         {
           data: { path: filePath },
           headers: {
@@ -69,7 +69,7 @@ const StorageService = {
   listFiles: async (dirPath, token) => {
     try {
       const response = await axios.get(
-        `${process.env.REACT_APP_API_URL}/storage/list`,
+        `${window.API_BASE_URL}/storage/list`,
         {
           params: { path: dirPath },
           headers: {
