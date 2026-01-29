@@ -1,0 +1,16 @@
+{
+  "name": "loan-calsi-shared",
+  "version": "1.0.0",
+  "description": "Shared utilities for LoanLogic application",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}

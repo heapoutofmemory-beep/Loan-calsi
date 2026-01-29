@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { PropsWithChildren } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import "./App.module.css";
 
-const ProtectedRoute = ({ children }) => {
+const ProtectedRoute = ({ children }: PropsWithChildren) => {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {

@@ -1,27 +1,25 @@
-import axios from 'axios';
+import axios, { AxiosError, AxiosResponse } from 'axios';
 
 const API_URL = import.meta.env.VITE_REACT_APP_API_URL || 'http://localhost:8084/api';
 
 export const authService = {
   // Unified login endpoint - handles both user and admin login
-  login: async (email, password, isAdmin = false) => {
+  login: async (email:string, password:string) => {
     try {
-      const response = await axios.post(`${API_URL}/auth/login`, {
+      const response: AxiosResponse = await axios.post(`${API_URL}/auth/login`, {
         email,
-        password,
-        isAdmin,
+        password
       });
       return response.data;
-    } catch (error) {
-      throw error.response?.data || error;
+    } catch (error : any) {
+      throw error?.response?.data || error;
     }
   },
 
   // Register with email and password (creates profile after user is created by Firebase)
-  register: async (email, password, displayName, uid) => {
+  register: async (email, password, displayName) => {
     try {
       const response = await axios.post(`${API_URL}/auth/register-profile`, {
-        uid,
         email,
         displayName,
       });

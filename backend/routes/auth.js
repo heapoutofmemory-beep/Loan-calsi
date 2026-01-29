@@ -1,3 +1,5 @@
+const { formatCurrency } = require('loan-calsi-shared');
+
 const express = require('express');
 const router = express.Router();
 const { auth, db } = require('../config/firebase');
@@ -30,6 +32,7 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password, isAdmin } = req.body;
     console.log('Login attempt:', { email, password });
+    console.log('Example shared function usage:', formatCurrency(12345.67));
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password required' });

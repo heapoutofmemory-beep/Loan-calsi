@@ -62,3 +62,11 @@ Thumbs.db
 # Testing
 ############################
 coverage/
+
+############################
+# Shared Package
+############################
+shared/loan-calsi-shared/node_modules/
+shared/loan-calsi-shared/dist/
+shared/loan-calsi-shared/package-lock.json
+

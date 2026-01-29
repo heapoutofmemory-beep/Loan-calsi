@@ -1,9 +1,24 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, PropsWithChildren } from 'react';
 import { auth } from '../config/firebase';
 import { signInWithRedirect, GoogleAuthProvider, signOut, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { authService } from '../services/authService';
+import { UserDetails } from 'loan-calsi-shared';
 
-const AuthContext = createContext();
+// Define the shape of the AuthContext value
+interface AuthContextType {
+  user: UserDetails | null;
+  loading: boolean;
+  idToken: string | null;
+  role: 'user' | 'admin';
+  permissions: string[];
+  signInWithGoogle: () => Promise<void>;
+  register: (email: string, password: string, displayName: string) => Promise<any>; // Consider more specific return type if available
+  emailLogin: (email: string, password: string, isAdmin?: boolean) => Promise<any>; // Consider more specific return type if available
+  logout: () => Promise<void>;
+  isAuthenticated: boolean;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -13,12 +28,12 @@ export const useAuth = () => {
   return context;
 };
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [idToken, setIdToken] = useState(null);
-  const [role, setRole] = useState('user');
-  const [permissions, setPermissions] = useState([]);
+export const AuthProvider = ({ children }: PropsWithChildren) => {
+  const [user, setUser] = useState<UserDetails | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [idToken, setIdToken] = useState<string | null>(null);
+  const [role, setRole] = useState<'user' | 'admin'>('user');
+  const [permissions, setPermissions] = useState<string[]>([]);
 
   const googleProvider = new GoogleAuthProvider();
 
@@ -36,7 +51,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Register with email and password
-  const register = async (email, password, displayName) => {
+  const register = async (email:string, password:string, displayName:string) => {
     try {
       setLoading(true);
       
@@ -75,34 +90,33 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Login with email and password (unified for users and admins)
-  const emailLogin = async (email, password, isAdmin = false) => {
+  const emailLogin = async (email:string, password: string) => {
     try {
       setLoading(true);
-      
       // Login on backend (unified endpoint)
-      const loginData = await authService.login(email, password, isAdmin);
+      const loginData = await authService.login(email, password);
       
       // Sign in with Firebase Auth if user (not admin)
-      if (!isAdmin) {
-        await signInWithEmailAndPassword(auth, email, password);
-      }
+      // if (!isAdmin) {
+      //   await signInWithEmailAndPassword(auth, email, password);
+      // }
       
-      const token = isAdmin ? btoa(`${email}:admin`) : await auth.currentUser.getIdToken();
-      setIdToken(token);
-      setUser({
-        uid: loginData.uid,
-        email: loginData.email,
-        displayName: loginData.displayName,
-        photoURL: loginData.photoURL,
-      });
+      // const token = isAdmin ? btoa(`${email}:admin`) : await auth.currentUser.getIdToken();
+      // setIdToken(token);
+      // setUser({
+      //   uid: loginData.uid,
+      //   email: loginData.email,
+      //   displayName: loginData.displayName,
+      //   photoURL: loginData.photoURL,
+      // });
       
-      const userRole = loginData.role || 'user';
-      const userPermissions = loginData.permissions || [];
-      setRole(userRole);
-      setPermissions(userPermissions);
-      localStorage.setItem('idToken', token);
-      localStorage.setItem('userRole', userRole);
-      localStorage.setItem('userPermissions', JSON.stringify(userPermissions));
+      // const userRole = loginData.role || 'user';
+      // const userPermissions = loginData.permissions || [];
+      // setRole(userRole);
+      // setPermissions(userPermissions);
+      // localStorage.setItem('idToken', token);
+      // localStorage.setItem('userRole', userRole);
+      // localStorage.setItem('userPermissions', JSON.stringify(userPermissions));
       
       return loginData;
     } catch (error) {

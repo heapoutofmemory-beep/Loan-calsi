@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "loan-calsi-shared": "file:../shared/loan-calsi-shared",
     "axios": "^1.6.5",
     "bootstrap": "^5.3.8",
     "firebase": "^10.7.1",
