@@ -11,66 +11,65 @@ const oAuth2Client = new OAuth2Client(
   `${process.env.CORS_ORIGIN}/api/auth/google/callback` // Redirect URI
 );
 
+// --- Helper: Get Permissions from Modules ---
+const getPermissionsFromModules = async (moduleIds) => {
+  if (!moduleIds || !Array.isArray(moduleIds) || moduleIds.length === 0) return [];
+
+  try {
+    // 1. Fetch Modules
+    const moduleRefs = moduleIds.map(id => db.collection('modules').doc(id));
+    const moduleSnapshots = await db.getAll(...moduleRefs);
+
+    const functionIds = new Set();
+    moduleSnapshots.forEach(doc => {
+      if (doc.exists) {
+        const data = doc.data();
+        if (data.functions && Array.isArray(data.functions)) {
+          data.functions.forEach(fid => functionIds.add(fid));
+        }
+      }
+    });
+
+    if (functionIds.size === 0) return [];
+
+    // 2. Fetch Functions
+    const funcRefs = Array.from(functionIds).map(id => db.collection('functions').doc(id));
+    const funcSnapshots = await db.getAll(...funcRefs);
+
+    const permissions = [];
+    funcSnapshots.forEach(doc => {
+      if (doc.exists) {
+        const data = doc.data();
+        if (data.name) permissions.push(data.name);
+      }
+    });
+    return permissions;
+  } catch (error) {
+    console.error('Error fetching module permissions:', error);
+    return [];
+  }
+};
+
 // --- Helper to get/create user profile from Firestore ---
 // This function now also determines permissions based on the role stored in Firestore
 const getUserProfileFromFirestore = async (uid, firebaseUser = null) => {
   const userDocRef = db.collection('users').doc(uid);
-  const userDoc = await userDocRef.get();
-
-  let userProfile;
-  let role = 'user'; // Default role
   let permissions = [];
+  const userDoc = await userDocRef.get();
+  if (userDoc.exists) {
+    console.log('User profile found in Firestore for UID:', uid);
+    const userProfile = userDoc.data();
+    permissions = await getPermissionsFromModules(userProfile.modules) || [];
 
-  // Define permissions based on role (hardcoded here for simplicity, but could come from a 'roles' collection)
-  const defaultUserPermissions = [
-    "canAccessLoanCalculator",
-    "canUploadFiles",
-    "canDownloadFiles",
-    "canDeleteOwnFiles"
-  ];
-  const adminPermissions = [
-    ...defaultUserPermissions,
-    "canViewAllUsers",
-    "canEditUserRole",
-    "canDeleteUser",
-    "canManageRoles",
-    "canAccessReports"
-  ];
-
-  if (!userDoc.exists) {
-    // Create new user document if it doesn't exist
-    const email = firebaseUser?.email || '';
-    const displayName = firebaseUser?.displayName || email.split('@')[0];
-    const photoURL = firebaseUser?.photoURL || null;
-
-    userProfile = {
-      uid,
-      email,
-      displayName,
-      photoURL,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      lastLogin: admin.firestore.FieldValue.serverTimestamp(),
-      role: 'user', // Default role
-      permissions: defaultUserPermissions, // Assign default user permissions
-    };
-    await userDocRef.set(userProfile);
-    role = 'user';
-    permissions = defaultUserPermissions;
-  } else {
-    userProfile = userDoc.data();
     // Update last login
     await userDocRef.update({
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       lastLogin: admin.firestore.FieldValue.serverTimestamp(),
     });
-
-    role = userProfile.role || 'user';
-    // If permissions are stored directly in userProfile, use them. Otherwise, derive from role.
-    permissions = userProfile.permissions || (role === 'admin' ? adminPermissions : defaultUserPermissions);
+    return { ...userProfile, permissions: permissions };
+  } else {
+    throw new Error('User profile not found in Firestore');
   }
-
-  return { ...userProfile, role, permissions };
 };
 
 // --- Helper: Exchange Custom Token for ID Token ---
@@ -135,11 +134,11 @@ router.get('/google/callback', async (req, res) => {
         });
       }
     }
-    
+
     // Generate Session Cookie
     const customToken = await auth.createCustomToken(firebaseUser.uid);
     const idToken = await exchangeCustomTokenForIdToken(customToken);
-    
+
     const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
     const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
     const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
@@ -188,21 +187,30 @@ router.post('/login', async (req, res) => {
       throw new Error(msg);
     }
 
-    const { localId: uid, idToken } = authData;
-
-    // Create Session Cookie
-    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
-    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
-
-    const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
-    res.cookie('session', sessionCookie, options);
+    const { localId: uid } = authData;
 
     // Get user profile and return it
     const userProfile = await getUserProfileFromFirestore(uid, {
       email: authData.email,
       displayName: authData.displayName
     });
-    
+    console.log('User profile:', userProfile);
+
+    // Create Session Cookie with User Details (Claims)
+    // We create a custom token with role/permissions, exchange it for an ID token, then create a session cookie.
+    const claims = {
+      role: userProfile.role,
+      permissions: userProfile.permissions,
+      modules: userProfile.modules
+    };
+    const customToken = await auth.createCustomToken(uid, claims);
+    const idToken = await exchangeCustomTokenForIdToken(customToken);
+
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
+    const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
+
+    res.cookie('session', sessionCookie, options);
     res.json({ success: true, user: userProfile });
 
   } catch (error) {
@@ -219,7 +227,7 @@ router.post('/register', async (req, res) => {
     if (!email || !password || !displayName) {
       return res.status(400).json({ error: 'Email, password, and display name required' });
     }
-    
+
     // Create user in Firebase Auth
     const userRecord = await auth.createUser({
       email,
@@ -237,25 +245,25 @@ router.post('/register', async (req, res) => {
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       lastLogin: admin.firestore.FieldValue.serverTimestamp(),
       role: 'user', // Default role for new registrations
-      permissions: [ // Assign default user permissions
-        "canAccessLoanCalculator",
-        "canUploadFiles",
-        "canDownloadFiles",
-        "canDeleteOwnFiles"
-      ],
     });
 
-    // Generate Session Cookie
-    const customToken = await auth.createCustomToken(userRecord.uid);
+    // Return user profile (JSON)
+    const userProfile = await getUserProfileFromFirestore(userRecord.uid);
+
+    // Generate Session Cookie with Claims
+    const claims = {
+      role: userProfile.role,
+      permissions: userProfile.permissions,
+      modules: userProfile.modules
+    };
+    const customToken = await auth.createCustomToken(userRecord.uid, claims);
     const idToken = await exchangeCustomTokenForIdToken(customToken);
-    
+
     const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
     const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
     const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
     res.cookie('session', sessionCookie, options);
 
-    // Return user profile (JSON) instead of redirecting
-    const userProfile = await getUserProfileFromFirestore(userRecord.uid);
     res.json({ success: true, user: userProfile });
 
   } catch (error) {
@@ -285,7 +293,7 @@ router.get('/session', async (req, res) => {
     // Verify the session cookie
     const decodedClaims = await auth.verifySessionCookie(sessionCookie, true); // checkRevoked = true
     const userProfile = await getUserProfileFromFirestore(decodedClaims.uid);
-    
+
     res.json({
       success: true,
       uid: userProfile.uid,
@@ -294,6 +302,7 @@ router.get('/session', async (req, res) => {
       photoURL: userProfile.photoURL,
       role: userProfile.role,
       permissions: userProfile.permissions,
+      modules: userProfile.modules,
     });
   } catch (error) {
     // Session cookie is invalid or revoked. Clear it and send error.

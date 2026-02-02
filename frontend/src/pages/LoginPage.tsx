@@ -24,12 +24,12 @@ const LoginPage = () => {
       setError('');
       await signInWithGoogle();
       // Navigation will be handled by the useEffect hook
-    } catch (error) {
+    } catch (error: any) {
       setError('Google login failed: ' + error.message);
     }
   };
 
-  const handleUserLogin = async (e) => {
+  const handleUserLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setError('');
@@ -37,14 +37,14 @@ const LoginPage = () => {
         setError('Please fill in all fields');
         return;
       }
-      await emailLogin(email, password, false);
+      await emailLogin(email, password);
       // Navigation will be handled by the useEffect hook
-    } catch (error) {
+    } catch (error: any) {
       setError(error.error || error.message || 'Login failed');
     }
   };
 
-  const handleRegister = async (e) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setError('');
@@ -58,7 +58,7 @@ const LoginPage = () => {
       }
       await register(email, password, displayName);
       // Navigation will be handled by the useEffect hook
-    } catch (error) {
+    } catch (error: any) {
       let errorMessage = 'Registration failed';
       if (error.code) {
         switch (error.code) {
@@ -82,8 +82,8 @@ const LoginPage = () => {
     }
   };
 
-  const handleTabSelect = (k) => {
-    setKey(k);
+  const handleTabSelect = (k: string | null) => {
+    setKey(k || 'login');
     setError('');
     setEmail('');
     setPassword('');

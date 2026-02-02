@@ -14,6 +14,8 @@ app.use(cookieParser()); // Use cookie-parser middleware
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/modules', require('./routes/modules'));
+app.use('/api/functions', require('./routes/functions'));
 // Cloud Storage disabled - not using Firebase Storage
 
 // Health check

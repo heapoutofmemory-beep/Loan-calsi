@@ -3,7 +3,12 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import ProfilePage from './pages/ProfilePage';
+import EditProfilePage from './pages/EditProfilePage';
+import ModulesPage from './pages/ModulesPage';
+import FunctionsPage from './pages/FunctionsPage';
 import "./App.module.css";
+import MainLayout from './MainLayout';
 
 const ProtectedRoute = ({ children }: PropsWithChildren) => {
   const { isAuthenticated, loading } = useAuth();
@@ -25,7 +30,49 @@ const App = () => {
             path="/dashboard"
             element={
               <ProtectedRoute>
-                <DashboardPage />
+                <MainLayout>
+                  <DashboardPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ProfilePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/edit-profile"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <EditProfilePage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/modules"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ModulesPage />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/functions"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <FunctionsPage />
+                </MainLayout>
               </ProtectedRoute>
             }
           />

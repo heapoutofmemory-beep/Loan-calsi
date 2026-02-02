@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
@@ -8,8 +8,6 @@ import {
   Col,
   Card,
   Button,
-  Navbar,
-  Nav,
   Table,
   Form,
   Spinner,
@@ -17,15 +15,28 @@ import {
   Image,
   Badge,
 } from 'react-bootstrap';
+import 'bootstrap-icons/font/bootstrap-icons.css';
+
+interface User {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  role: string;
+  createdAt: string;
+  lastLogin?: string;
+  updatedAt?: string;
+  permissions?: string[];
+  modules?: string[];
+}
 
 const DashboardPage = () => {
-  const { user, idToken, logout, loading, role, permissions } = useAuth();
+  const { user, idToken, loading, role, permissions } = useAuth();
   const navigate = useNavigate();
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [adminLoading, setAdminLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     if (role === 'admin') {
@@ -38,9 +49,9 @@ const DashboardPage = () => {
     try {
       setAdminLoading(true);
       setError('');
-      const data = await authService.getAllUsers(idToken);
+      const data = await authService.getAllUsers();
       setUsers(data.users || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error fetching users:', err);
       setError(err.error || 'Failed to fetch users');
     } finally {
@@ -48,36 +59,16 @@ const DashboardPage = () => {
     }
   };
 
-  const handleRoleChange = async (targetUserId, newRole) => {
-    if (!idToken) {
-      setError('Authentication token not found. Please log in again.');
-      return;
-    }
-    if (user.uid === targetUserId) {
-        setError("You cannot change your own role.");
-        return;
-    }
-
-    try {
-      setError('');
-      await authService.updateUserRole(idToken, targetUserId, newRole);
-      // Refresh user list to reflect changes
-      await fetchAllUsers();
-      // Optionally, show a success message
-    } catch (err) {
-      console.error('Error updating user role:', err);
-      setError(err.error || 'Failed to update user role');
-    }
+  const handleEditUser = (targetUser: User) => {
+    navigate('/edit-profile', { state: { userProfile: targetUser, returnUrl: '/dashboard' } });
   };
 
-  const handleLogout = useCallback(async () => {
-    try {
-      await logout();
-      navigate('/');
-    } catch (error) {
-      alert('Logout failed: ' + error.message);
+  const handleDeleteUser = (userId: string) => {
+    if (window.confirm('Are you sure you want to delete this user?')) {
+      // TODO: Implement delete API call here
+      console.log('Deleting user:', userId);
     }
-  }, [logout, navigate]);
+  };
 
   const filteredUsers = users.filter(
     (u) =>
@@ -91,62 +82,6 @@ const DashboardPage = () => {
     regularUsers: users.filter((u) => u.role !== 'admin').length,
   };
   
-  // Common Header Component
-  const renderHeader = ({ user, role, handleLogout, isSidebarCollapsed, setIsSidebarCollapsed }) => (
-    <Navbar bg="dark" variant="dark" expand="lg">
-      <Container fluid>
-        <Button variant="outline-light" className="me-2" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}>
-          <i className={`bi ${isSidebarCollapsed ? 'bi-chevron-right' : 'bi-chevron-left'}`}></i>
-        </Button>
-        <Navbar.Brand href="#">LoanLogic</Navbar.Brand>
-        <Navbar.Toggle aria-controls="basic-navbar-nav" />
-        <Navbar.Collapse id="basic-navbar-nav">
-          <Nav className="ms-auto">
-            <Nav.Link disabled className="text-white">
-              {user?.displayName || user?.email} ({role})
-            </Nav.Link>
-            <Button variant="outline-light" onClick={handleLogout}>Logout</Button>
-          </Nav>
-        </Navbar.Collapse>
-      </Container>
-    </Navbar>
-  );
-
-  // Side Menu Component
-  const renderSideMenu = ({ navigate, permissions, isSidebarCollapsed }) => (
-    <Nav className="flex-column bg-light p-3 sidebar" style={{ height: '100vh', position: 'sticky', top: 0, width: isSidebarCollapsed ? '70px' : '250px', transition: 'width 0.3s ease-in-out' }}>
-      <div className="mb-auto"> {/* Pushes content to bottom */}
-        <Nav.Item className="mb-2">
-          <Nav.Link onClick={() => navigate('/dashboard')} className="text-dark">
-            <i className="bi bi-house-door me-2"></i> {!isSidebarCollapsed && 'Dashboard'}
-          </Nav.Link>
-        </Nav.Item>
-        {permissions.includes('canViewAllUsers') && (
-          <Nav.Item className="mb-2">
-            <Nav.Link onClick={() => navigate('/dashboard')} className="text-dark">
-              <i className="bi bi-people me-2"></i> {!isSidebarCollapsed && 'User Management'}
-            </Nav.Link>
-          </Nav.Item>
-        )}
-        <Nav.Item className="mb-2">
-          <Nav.Link href="#amortization" className="text-dark">
-            <i className="bi bi-calculator me-2"></i> {!isSidebarCollapsed && 'Amortization'}
-          </Nav.Link>
-        </Nav.Item>
-        {/* Add more menu items here */}
-      </div>
-    </Nav>
-  );
-
-  // Common Footer Component
-  const renderFooter = ({ handleLogout }) => (
-    <Navbar bg="light" variant="light" className="mt-4">
-      <Container fluid className="text-center">
-        <span className="text-muted">© {new Date().getFullYear()} LoanLogic. All rights reserved.</span>
-      </Container>
-    </Navbar>
-  );
-
   if (loading) {
     return (
       <Container className="d-flex justify-content-center align-items-center" style={{ height: '100vh' }}>
@@ -155,7 +90,20 @@ const DashboardPage = () => {
     );
   }
 
-  const renderAdminMainContent = ({ error, userStats, adminLoading, filteredUsers, permissions, handleRoleChange, currentUser, searchTerm, setSearchTerm }) => (
+  interface AdminContentProps {
+    error: string;
+    userStats: { total: number; admins: number; regularUsers: number };
+    adminLoading: boolean;
+    filteredUsers: User[];
+    permissions: string[];
+    handleEditUser: (user: User) => void;
+    handleDeleteUser: (uid: string) => void;
+    currentUser: any;
+    searchTerm: string;
+    setSearchTerm: (term: string) => void;
+  }
+
+  const renderAdminMainContent = ({ error, userStats, adminLoading, filteredUsers, permissions, handleEditUser, handleDeleteUser, currentUser, searchTerm, setSearchTerm }: AdminContentProps) => (
     <>
       <h1 className="mb-4">👨‍💼 Admin Dashboard</h1>
       {error && <Alert variant="danger">{error}</Alert>}
@@ -218,14 +166,18 @@ const DashboardPage = () => {
                       <th>Created Date</th>
                       <th>Last Login</th>
                       <th>Last Updated</th>
-                      {permissions.includes('canEditUserRole') && <th>Actions</th>}
+                      {(permissions?.includes('USER_EDIT') || permissions?.includes('USER_DELETE')) && <th>Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {filteredUsers.map((u) => (
                       <tr key={u.uid}>
                         <td>
-                          <Image src={u.photoURL} roundedCircle width="30" height="30" className="me-2" />
+                          {u.photoURL ? (
+                            <Image src={u.photoURL} roundedCircle width="30" height="30" className="me-2" />
+                          ) : (
+                            <i className="bi bi-person-circle me-2 text-secondary" style={{ fontSize: '30px', verticalAlign: 'middle' }}></i>
+                          )}
                           {u.displayName}
                         </td>
                         <td>{u.email}</td>
@@ -237,17 +189,25 @@ const DashboardPage = () => {
                         <td>{new Date(u.createdAt).toLocaleDateString()}</td>
                         <td>{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'}</td>
                         <td>{u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : 'Never'}</td>
-                        {permissions.includes('canEditUserRole') && (
+                        {(permissions?.includes('USER_EDIT') || permissions?.includes('USER_DELETE')) && (
                           <td>
-                            <Form.Select
-                              value={u.role}
-                              onChange={(e) => handleRoleChange(u.uid, e.target.value)}
-                              disabled={adminLoading || currentUser.uid === u.uid}
-                              size="sm"
-                            >
-                              <option value="user">User</option>
-                              <option value="admin">Admin</option>
-                            </Form.Select>
+                            <div className="d-flex gap-2">
+                              {permissions?.includes('USER_EDIT') && (
+                                <Button 
+                                  variant="link" 
+                                  className="p-0 text-primary" 
+                                  onClick={() => handleEditUser(u)}
+                                  title="Edit User"
+                                >
+                                  <i className="bi bi-pencil-fill" style={{ fontSize: '1.2rem' }}></i>
+                                </Button>
+                              )}
+                              {permissions?.includes('USER_DELETE') && (
+                                <Button variant="link" className="p-0 text-danger" onClick={() => handleDeleteUser(u.uid)} title="Delete User">
+                                  <i className="bi bi-trash-fill" style={{ fontSize: '1.2rem' }}></i>
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -262,13 +222,19 @@ const DashboardPage = () => {
     </>
   );
 
-      const renderUserMainContent = ({ currentUser, role }) => (
+      const renderUserMainContent = ({ currentUser, role }: { currentUser: any, role: string }) => (
         <>
           <h1 className="mb-4">Loan Calculator Dashboard</h1>
           <Row>
             <Col md={4}>
               <Card>
-                <Card.Img variant="top" src={currentUser?.photoURL} />
+                {currentUser?.photoURL ? (
+                  <Card.Img variant="top" src={currentUser.photoURL} />
+                ) : (
+                  <div className="text-center py-4 bg-light">
+                    <i className="bi bi-person-circle text-secondary" style={{ fontSize: '6rem' }}></i>
+                  </div>
+                )}
                 <Card.Body>
                   <Card.Title>{currentUser?.displayName || 'User'}</Card.Title>
                   <Card.Text>{currentUser?.email}</Card.Text>
@@ -285,23 +251,14 @@ const DashboardPage = () => {
             </Col>
           </Row>
         </>
-      );  return (
-    <div className="d-flex flex-column min-vh-100">
-      {renderHeader({ user, role, handleLogout, isSidebarCollapsed, setIsSidebarCollapsed })}
-      <Container fluid className="flex-grow-1">
-        <Row>
-          <Col md={isSidebarCollapsed ? 1 : 2} className="bg-light p-3 sidebar-col"> {/* Sidebar */}
-            {renderSideMenu({ navigate, permissions, isSidebarCollapsed })}
-          </Col>
-          <Col md={isSidebarCollapsed ? 11 : 10} className="p-3"> {/* Main Content */}
-            {role === 'admin'
-              ? renderAdminMainContent({ error, userStats, adminLoading, filteredUsers, permissions, handleRoleChange, currentUser: user, searchTerm, setSearchTerm })
-              : renderUserMainContent({ currentUser: user, role })}
-          </Col>
-        </Row>
-      </Container>
-      {renderFooter({ handleLogout })}
-    </div>
+      );
+
+  return (
+    <>
+      {role === 'admin'
+        ? renderAdminMainContent({ error, userStats, adminLoading, filteredUsers, permissions, handleEditUser, handleDeleteUser, currentUser: user, searchTerm, setSearchTerm })
+        : renderUserMainContent({ currentUser: user, role })}
+    </>
   );
 };
 
