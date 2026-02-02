@@ -1,5 +1,4 @@
-const jwt = require('jsonwebtoken');
-const { auth, db } = require('../config/firebase');
+const { auth, db } = require('../config/firebase'); // Removed jwt as it's not used here
 
 const userPermissions = [
   "canAccessLoanCalculator",
@@ -27,51 +26,30 @@ const getPermissionsByRole = (role) => {
 const authenticateToken = async (req, res, next) => {
   const sessionCookie = req.cookies?.session || '';
 
-  if (sessionCookie) {
-    try {
-      const decodedSessionCookie = await auth.verifySessionCookie(sessionCookie, true /* checkRevoked */);
-      req.userId = decodedSessionCookie.uid;
-
-      const userDoc = await db.collection('users').doc(req.userId).get();
-      if (!userDoc.exists) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-      const userData = userDoc.data();
-      req.userRole = userData.role || 'user';
-      req.userPermissions = getPermissionsByRole(req.userRole);
-      return next();
-    } catch (error) {
-      // Session cookie is invalid or revoked, clear it and fall through to ID token check
-      console.error('Invalid session cookie:', error);
-      res.clearCookie('session');
-      // Do not return here, allow falling through to check for ID token
-    }
-  }
-
-  const token = req.headers['authorization']?.split(' ')[1];
-
-  if (!token) {
-    // If no session cookie and no ID token, then authentication fails
-    return res.status(401).json({ error: 'Access token required or invalid session' });
+  if (!sessionCookie) {
+    return res.status(401).json({ error: 'Unauthorized: Session cookie not found' });
   }
 
   try {
-    const decodedToken = await auth.verifyIdToken(token);
-    req.userId = decodedToken.uid;
+    const decodedClaims = await auth.verifySessionCookie(sessionCookie, true /* checkRevoked */);
+    req.userId = decodedClaims.uid;
 
     const userDoc = await db.collection('users').doc(req.userId).get();
     if (!userDoc.exists) {
-      return res.status(404).json({ error: 'User not found' });
+      // If user document is not found, clear cookie and return unauthorized
+      res.clearCookie('session');
+      return res.status(401).json({ error: 'Unauthorized: User profile not found' });
     }
     const userData = userDoc.data();
     req.userRole = userData.role || 'user';
     req.userPermissions = getPermissionsByRole(req.userRole);
-
     next();
   } catch (error) {
-    console.error('Authentication error (ID Token):', error);
-    res.status(401).json({ error: 'Invalid token' });
+    console.error('Authentication error (Session Cookie):', error);
+    res.clearCookie('session'); // Clear invalid or expired session cookie
+    res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
   }
 };
 
 module.exports = { authenticateToken };
+

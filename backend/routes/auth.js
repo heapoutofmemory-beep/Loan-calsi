@@ -1,188 +1,306 @@
-const { formatCurrency } = require('loan-calsi-shared');
-
 const express = require('express');
 const router = express.Router();
-const { auth, db } = require('../config/firebase');
+const { auth, db, admin } = require('../config/firebase'); // Added admin import
+const { OAuth2Client } = require('google-auth-library'); // For Google OAuth2
+const { UserDetails } = require('loan-calsi-shared'); // Import UserDetails - currently unused, but good for context if we had a backend schema
 
-const userPermissions = [
-  "canAccessLoanCalculator",
-  "canUploadFiles",
-  "canDownloadFiles",
-  "canDeleteOwnFiles" // More granular permission for file management
-];
+// --- Google OAuth2 Client Setup ---
+const oAuth2Client = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  `${process.env.CORS_ORIGIN}/api/auth/google/callback` // Redirect URI
+);
 
-const adminPermissions = [
-  ...userPermissions, // Admins inherit all user permissions
-  "canViewAllUsers",
-  "canEditUserRole",
-  "canDeleteUser",
-  "canManageRoles", // For future role definition
-  "canAccessReports" // For future reporting module
-];
+// --- Helper to get/create user profile from Firestore ---
+// This function now also determines permissions based on the role stored in Firestore
+const getUserProfileFromFirestore = async (uid, firebaseUser = null) => {
+  const userDocRef = db.collection('users').doc(uid);
+  const userDoc = await userDocRef.get();
 
-const getPermissionsByRole = (role) => {
-  if (role === 'admin') {
-    return adminPermissions;
+  let userProfile;
+  let role = 'user'; // Default role
+  let permissions = [];
+
+  // Define permissions based on role (hardcoded here for simplicity, but could come from a 'roles' collection)
+  const defaultUserPermissions = [
+    "canAccessLoanCalculator",
+    "canUploadFiles",
+    "canDownloadFiles",
+    "canDeleteOwnFiles"
+  ];
+  const adminPermissions = [
+    ...defaultUserPermissions,
+    "canViewAllUsers",
+    "canEditUserRole",
+    "canDeleteUser",
+    "canManageRoles",
+    "canAccessReports"
+  ];
+
+  if (!userDoc.exists) {
+    // Create new user document if it doesn't exist
+    const email = firebaseUser?.email || '';
+    const displayName = firebaseUser?.displayName || email.split('@')[0];
+    const photoURL = firebaseUser?.photoURL || null;
+
+    userProfile = {
+      uid,
+      email,
+      displayName,
+      photoURL,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastLogin: admin.firestore.FieldValue.serverTimestamp(),
+      role: 'user', // Default role
+      permissions: defaultUserPermissions, // Assign default user permissions
+    };
+    await userDocRef.set(userProfile);
+    role = 'user';
+    permissions = defaultUserPermissions;
+  } else {
+    userProfile = userDoc.data();
+    // Update last login
+    await userDocRef.update({
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastLogin: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    role = userProfile.role || 'user';
+    // If permissions are stored directly in userProfile, use them. Otherwise, derive from role.
+    permissions = userProfile.permissions || (role === 'admin' ? adminPermissions : defaultUserPermissions);
   }
-  return userPermissions; // Default to user permissions
+
+  return { ...userProfile, role, permissions };
 };
 
-// Unified login endpoint - handles both user and admin login
+// --- Helper: Exchange Custom Token for ID Token ---
+// Required because auth.createSessionCookie needs an ID Token, but Admin SDK only gives us UIDs.
+const exchangeCustomTokenForIdToken = async (customToken) => {
+  const apiKey = process.env.FIREBASE_WEB_API_KEY;
+  if (!apiKey) throw new Error('FIREBASE_WEB_API_KEY is not set');
+
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: customToken, returnSecureToken: true }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message || 'Token exchange failed');
+  return data.idToken;
+};
+
+
+// --- NEW: Initiate Google OAuth Redirect ---
+router.get('/google', (req, res) => {
+  const authorizeUrl = oAuth2Client.generateAuthUrl({
+    access_type: 'offline',
+    scope: ['https://www.googleapis.com/auth/userinfo.profile', 'https://www.googleapis.com/auth/userinfo.email'],
+    prompt: 'consent',
+  });
+  res.redirect(authorizeUrl);
+});
+
+// --- NEW: Google OAuth Callback ---
+router.get('/google/callback', async (req, res) => {
+  try {
+    const { code } = req.query;
+    const { tokens } = await oAuth2Client.getToken(code);
+    oAuth2Client.setCredentials(tokens);
+
+    const ticket = await oAuth2Client.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    const googleUid = payload['sub']; // Google user ID
+    const email = payload['email'];
+    const displayName = payload['name'];
+    const photoURL = payload['picture'];
+
+    // Authenticate with Firebase using Google ID Token
+    let firebaseUser;
+    try {
+      firebaseUser = await auth.getUser(googleUid); // Try to get user by UID
+    } catch (e) {
+      // User doesn't exist in Firebase Auth with this UID, check by email
+      try {
+        firebaseUser = await auth.getUserByEmail(email);
+      } catch (e2) {
+        // User not found by UID or email, create new user
+        firebaseUser = await auth.createUser({
+          uid: googleUid, // Use Google's UID as Firebase UID for consistency
+          email,
+          displayName,
+          photoURL,
+        });
+      }
+    }
+    
+    // Generate Session Cookie
+    const customToken = await auth.createCustomToken(firebaseUser.uid);
+    const idToken = await exchangeCustomTokenForIdToken(customToken);
+    
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
+    const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
+    res.cookie('session', sessionCookie, options);
+
+    res.redirect(`${process.env.CORS_ORIGIN}/dashboard`);
+  } catch (error) {
+    console.error('Error in Google OAuth callback:', error);
+    res.redirect(`${process.env.CORS_ORIGIN}/login?error=google_auth_failed`);
+  }
+});
+
+// --- MODIFIED: Unified login endpoint (Email/Password) ---
 router.post('/login', async (req, res) => {
   try {
-    const { email, password, isAdmin } = req.body;
-    console.log('Login attempt:', { email, password });
-    console.log('Example shared function usage:', formatCurrency(12345.67));
+    const { email, password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password required' });
     }
 
-    db.collection("_health").limit(1).get()
-      .then(() => console.log("🔥 Firestore access OK"))
-      .catch(err => console.error("❌ Firestore access failed", err));
-    // Regular user login path
-    const usersSnapshot = await db.collection('users').where('email', '==', email).limit(1).get();
+    // Authenticate with Firebase REST API to verify password
+    // This requires the FIREBASE_WEB_API_KEY environment variable
+    const apiKey = process.env.FIREBASE_WEB_API_KEY;
+    if (!apiKey) {
+      console.error('FIREBASE_WEB_API_KEY is not set');
+      return res.status(500).json({ error: 'Server configuration error' });
+    }
 
-    const userData = usersSnapshot.docs[0].data();
-    const uid = userData.uid;
-    const userRole = userData.role || 'user'; // Get the user's role
-
-
-    res.json({
-      success: true,
-      uid,
-      email: userData.email,
-      displayName: userData.displayName,
-      photoURL: userData.photoURL,
-      role: userRole, // Use the determined role
-      permissions: getPermissionsByRole(userRole), // Include permissions
-      message: 'Login successful',
+    const authResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
     });
+
+    const authData = await authResponse.json();
+
+    if (!authResponse.ok) {
+      const msg = authData.error?.message || 'Authentication failed';
+      if (['EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_LOGIN_CREDENTIALS'].some(code => msg.includes(code))) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      if (msg.includes('USER_DISABLED')) {
+        return res.status(403).json({ error: 'Account disabled' });
+      }
+      throw new Error(msg);
+    }
+
+    const { localId: uid, idToken } = authData;
+
+    // Create Session Cookie
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
+
+    const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
+    res.cookie('session', sessionCookie, options);
+
+    // Get user profile and return it
+    const userProfile = await getUserProfileFromFirestore(uid, {
+      email: authData.email,
+      displayName: authData.displayName
+    });
+    
+    res.json({ success: true, user: userProfile });
+
   } catch (error) {
     console.error('Login error:', error);
     res.status(400).json({ error: 'Login failed', details: error.message });
   }
 });
 
-// Verify Google ID token and create user
-router.post('/google-login', async (req, res) => {
+// --- MODIFIED: Register endpoint (Email/Password) ---
+router.post('/register', async (req, res) => {
   try {
-    const { idToken } = req.body;
+    const { email, password, displayName } = req.body;
 
-    if (!idToken) {
-      return res.status(400).json({ error: 'ID token required' });
+    if (!email || !password || !displayName) {
+      return res.status(400).json({ error: 'Email, password, and display name required' });
     }
-
-    // Verify the Google ID token
-    const decodedToken = await auth.verifyIdToken(idToken);
-    const uid = decodedToken.uid;
-    const email = decodedToken.email;
-    const displayName = decodedToken.name;
-    const photoURL = decodedToken.picture;
-
-    // Check if user exists in Firestore
-    const userDoc = await db.collection('users').doc(uid).get();
-
-    if (!userDoc.exists) {
-      // Create new user document
-      await db.collection('users').doc(uid).set({
-        uid,
-        email,
-        displayName,
-        photoURL,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        role: 'user',
-      });
-    } else {
-      // Update last login
-      await db.collection('users').doc(uid).update({
-        updatedAt: new Date(),
-        lastLogin: new Date(),
-      });
-    }
-
-    const userRole = userDoc.exists ? userDoc.data().role : 'user';
-
-    res.json({
-      success: true,
-      uid,
+    
+    // Create user in Firebase Auth
+    const userRecord = await auth.createUser({
       email,
+      password,
       displayName,
-      photoURL,
-      role: userRole,
-      permissions: getPermissionsByRole(userRole), // Include permissions
-      message: 'Login successful',
     });
+
+    // Create corresponding user profile in Firestore with default permissions
+    await db.collection('users').doc(userRecord.uid).set({
+      uid: userRecord.uid,
+      email: userRecord.email,
+      displayName: userRecord.displayName,
+      photoURL: userRecord.photoURL,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastLogin: admin.firestore.FieldValue.serverTimestamp(),
+      role: 'user', // Default role for new registrations
+      permissions: [ // Assign default user permissions
+        "canAccessLoanCalculator",
+        "canUploadFiles",
+        "canDownloadFiles",
+        "canDeleteOwnFiles"
+      ],
+    });
+
+    // Generate Session Cookie
+    const customToken = await auth.createCustomToken(userRecord.uid);
+    const idToken = await exchangeCustomTokenForIdToken(customToken);
+    
+    const expiresIn = 60 * 60 * 24 * 5 * 1000; // 5 days
+    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
+    const options = { maxAge: expiresIn, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' };
+    res.cookie('session', sessionCookie, options);
+
+    // Return user profile (JSON) instead of redirecting
+    const userProfile = await getUserProfileFromFirestore(userRecord.uid);
+    res.json({ success: true, user: userProfile });
+
   } catch (error) {
-    console.error('Login error:', error);
-    res.status(400).json({ error: 'Login failed', details: error.message });
-  }
-});
-
-// Create user profile after registration (frontend creates auth user)
-router.post('/register-profile', async (req, res) => {
-  try {
-    const { uid, email, displayName } = req.body;
-
-    if (!uid || !email) {
-      return res.status(400).json({ error: 'UID and email required' });
+    console.error('Registration error:', error);
+    if (error.code === 'auth/email-already-in-use') {
+      return res.status(409).json({ error: 'Email already in use' });
     }
-
-    // Create user document in Firestore
-    await db.collection('users').doc(uid).set({
-      uid,
-      email,
-      displayName: displayName || email.split('@')[0],
-      photoURL: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      role: 'user',
-    });
-
-    res.json({
-      success: true,
-      uid,
-      email,
-      displayName: displayName || email.split('@')[0],
-      role: 'user',
-      permissions: getPermissionsByRole('user'), // Include permissions
-      message: 'Profile created successfully',
-    });
-  } catch (error) {
-    console.error('Profile creation error:', error);
-    res.status(400).json({ error: 'Failed to create profile', details: error.message });
+    res.status(400).json({ error: 'Registration failed', details: error.message });
   }
 });
 
-// Logout (optional - mainly for frontend)
+// --- MODIFIED: Logout endpoint ---
 router.post('/logout', (req, res) => {
+  res.clearCookie('session');
   res.json({ success: true, message: 'Logout successful' });
 });
 
-// Session login endpoint - creates a session cookie
-router.post('/sessionLogin', async (req, res) => {
-  const idToken = req.body.idToken;
-  // Set session expiration to 5 days.
-  const expiresIn = 60 * 60 * 24 * 5 * 1000;
+// --- NEW: Check Session Endpoint ---
+router.get('/session', async (req, res) => {
+  const sessionCookie = req.cookies.session;
+
+  if (!sessionCookie) {
+    return res.status(401).json({ error: 'Unauthorized: No session cookie' });
+  }
 
   try {
-    const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
-    // Set cookie policy for session cookie.
-    const options = { maxAge: expiresIn, httpOnly: true, secure: true, sameSite: 'Strict' };
-    res.cookie('session', sessionCookie, options);
-    res.status(200).send({ status: 'success', message: 'Session cookie set' });
+    // Verify the session cookie
+    const decodedClaims = await auth.verifySessionCookie(sessionCookie, true); // checkRevoked = true
+    const userProfile = await getUserProfileFromFirestore(decodedClaims.uid);
+    
+    res.json({
+      success: true,
+      uid: userProfile.uid,
+      email: userProfile.email,
+      displayName: userProfile.displayName,
+      photoURL: userProfile.photoURL,
+      role: userProfile.role,
+      permissions: userProfile.permissions,
+    });
   } catch (error) {
-    console.error('Error creating session cookie:', error);
-    res.status(401).send({ status: 'error', message: 'Unauthorized: Failed to create session cookie' });
+    // Session cookie is invalid or revoked. Clear it and send error.
+    res.clearCookie('session');
+    console.error('Session verification failed:', error);
+    res.status(401).json({ error: 'Unauthorized: Invalid or expired session', details: error.message });
   }
-});
-
-// Session logout endpoint - clears the session cookie
-router.post('/sessionLogout', (req, res) => {
-  res.clearCookie('session');
-  res.status(200).send({ status: 'success', message: 'Session cookie cleared' });
 });
 
 module.exports = router;
