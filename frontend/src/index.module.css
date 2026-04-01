@@ -1,19 +1,21 @@
+/* Windows 2000 Global Theme */
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: 'Tahoma', 'MS Sans Serif', Arial, sans-serif;
+  font-size: 11px;
+  background-color: #3a6ea5; /* classic Win2K teal-blue desktop */
+  color: #000000;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: none;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: 'Courier New', Courier, monospace;
 }
 
 .loading {
@@ -21,6 +23,424 @@ code {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  font-size: 18px;
-  color: #333;
+  font-size: 13px;
+  color: #ffffff;
+  font-family: 'Tahoma', Arial, sans-serif;
+}
+
+/* ===== WIN2K WINDOW CHROME ===== */
+.win2k-window {
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  box-shadow: 1px 1px 0px #000000;
+}
+
+.win2k-titlebar {
+  background: linear-gradient(to right, #0a246a, #a6b5d7);
+  color: #ffffff;
+  padding: 3px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: bold;
+  user-select: none;
+}
+
+.win2k-titlebar-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win2k-titlebar-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.win2k-titlebar-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.win2k-titlebar-btn {
+  width: 16px;
+  height: 14px;
+  font-size: 9px;
+  font-family: 'Marlett', 'Tahoma', Arial, sans-serif;
+  background: #d4d0c8;
+  border: 1px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  color: #000;
+}
+
+.win2k-titlebar-btn:active {
+  border-color: #808080 #ffffff #ffffff #808080;
+}
+
+.win2k-titlebar-btn.close-btn {
+  background: #d4d0c8;
+}
+
+/* ===== WIN2K BUTTON ===== */
+.win2k-btn {
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  outline: 1px solid #000000;
+  outline-offset: -2px;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 3px 10px;
+  cursor: pointer;
+  min-width: 75px;
+  height: 23px;
+  color: #000000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.win2k-btn:hover {
+  background: #d4d0c8;
+}
+
+.win2k-btn:active,
+.win2k-btn.active {
+  border-color: #808080 #ffffff #ffffff #808080;
+  padding: 4px 9px 2px 11px;
+}
+
+.win2k-btn:disabled {
+  color: #808080;
+  cursor: default;
+}
+
+.win2k-btn-primary {
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  outline: 2px solid #000000;
+  outline-offset: -3px;
+}
+
+/* ===== WIN2K INPUT ===== */
+.win2k-input {
+  background: #ffffff;
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  outline: 1px solid #000000;
+  outline-offset: 0;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 2px 4px;
+  height: 21px;
+  width: 100%;
+  color: #000000;
+}
+
+.win2k-input:focus {
+  outline: 1px solid #000000;
+}
+
+.win2k-input:disabled {
+  background: #d4d0c8;
+  color: #808080;
+}
+
+/* ===== WIN2K SELECT ===== */
+.win2k-select {
+  background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='17' viewBox='0 0 16 17'%3E%3Crect width='16' height='17' fill='%23d4d0c8'/%3E%3Cpolygon points='4,6 12,6 8,11' fill='%23000000'/%3E%3C/svg%3E") no-repeat right 0 center;
+  background-size: 16px 100%;
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  outline: 1px solid #000000;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 2px 20px 2px 4px;
+  height: 21px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* ===== WIN2K GROUPBOX ===== */
+.win2k-groupbox {
+  border: 1px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  outline: 1px solid #ffffff;
+  padding: 12px 8px 8px 8px;
+  position: relative;
+  margin-top: 8px;
+}
+
+.win2k-groupbox-label {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  background: #d4d0c8;
+  padding: 0 3px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+/* ===== WIN2K TABS ===== */
+.win2k-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 4px;
+  position: relative;
+  top: 1px;
+  z-index: 1;
+}
+
+.win2k-tab {
+  background: #d4d0c8;
+  border: 1px solid;
+  border-color: #ffffff #808080 transparent #ffffff;
+  padding: 3px 12px 4px;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+  position: relative;
+  border-radius: 3px 3px 0 0;
+}
+
+.win2k-tab.active {
+  background: #d4d0c8;
+  border-bottom: 1px solid #d4d0c8;
+  z-index: 2;
+  padding-top: 2px;
+  font-weight: bold;
+}
+
+.win2k-tab-content {
+  background: #d4d0c8;
+  border: 1px solid;
+  border-color: #808080 #808080 #808080 #ffffff;
+  outline: 1px solid;
+  outline-color: #ffffff transparent transparent #808080;
+  padding: 12px;
+  position: relative;
+}
+
+/* ===== WIN2K NAVBAR ===== */
+.win2k-menubar {
+  background: #d4d0c8;
+  border-bottom: 1px solid #808080;
+  padding: 2px 4px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.win2k-menubar-item {
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 3px 6px;
+  cursor: pointer;
+  color: #000;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.win2k-menubar-item:hover,
+.win2k-menubar-item.active {
+  background: #0a246a;
+  color: #ffffff;
+  border: 1px solid #000080;
+}
+
+/* ===== WIN2K TASKBAR ===== */
+.win2k-taskbar {
+  background: linear-gradient(to bottom, #1f4fa0 0%, #1a3d7c 100%);
+  border-top: 2px solid #3a6fc7;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+}
+
+.win2k-start-btn {
+  background: linear-gradient(to bottom, #3c8a4b, #2c6a38);
+  border: 1px solid;
+  border-color: #60bb70 #1a4a24 #1a4a24 #60bb70;
+  color: #ffffff;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 2px 8px 2px 4px;
+  cursor: pointer;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 2px;
+}
+
+.win2k-taskbar-clock {
+  margin-left: auto;
+  background: #0a246a;
+  border: 1px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  color: #ffffff;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 2px 6px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
+
+.win2k-taskbar-btn {
+  background: #1a5aa0;
+  border: 1px solid;
+  border-color: #4a8ac8 #0a2a60 #0a2a60 #4a8ac8;
+  color: #ffffff;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 2px 8px;
+  margin: 0 2px;
+  height: 22px;
+  cursor: pointer;
+  min-width: 100px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.win2k-taskbar-btn.active {
+  background: #0a3a80;
+  border-color: #0a2a60 #4a8ac8 #4a8ac8 #0a2a60;
+}
+
+/* ===== WIN2K TABLE ===== */
+.win2k-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+}
+
+.win2k-table th {
+  background: #d4d0c8;
+  border: 1px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  padding: 3px 6px;
+  text-align: left;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.win2k-table td {
+  padding: 2px 6px;
+  border-bottom: 1px solid #d4d0c8;
+  border-right: 1px solid #d4d0c8;
+}
+
+.win2k-table tr:nth-child(even) td {
+  background: #e8e8e4;
+}
+
+.win2k-table tr:hover td {
+  background: #0a246a;
+  color: #ffffff;
+}
+
+/* ===== WIN2K ALERT ===== */
+.win2k-alert {
+  background: #ffffe1;
+  border: 1px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  padding: 4px 8px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.win2k-alert-error {
+  background: #ffffff;
+  border-color: #ff0000 #ff0000 #ff0000 #ff0000;
+  color: #000;
+}
+
+/* ===== WIN2K SIDEBAR ===== */
+.win2k-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  cursor: pointer;
+  color: #000;
+  text-decoration: none;
+  border: 1px solid transparent;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+}
+
+.win2k-sidebar-item:hover {
+  background: #0a246a;
+  color: #ffffff;
+  border-color: #000080;
+}
+
+.win2k-sidebar-item.active {
+  background: #0a246a;
+  color: #ffffff;
+}
+
+/* ===== WIN2K STATUS BAR ===== */
+.win2k-statusbar {
+  background: #d4d0c8;
+  border-top: 1px solid #808080;
+  padding: 2px 6px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win2k-statusbar-panel {
+  border: 1px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  padding: 1px 6px;
+  flex: 1;
+  font-size: 11px;
+}
+
+/* ===== WIN2K SCROLLBAR (cosmetic) ===== */
+::-webkit-scrollbar {
+  width: 16px;
+}
+::-webkit-scrollbar-track {
+  background: #d4d0c8;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+}
+::-webkit-scrollbar-button {
+  background: #d4d0c8;
+  border: 1px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  height: 16px;
 }

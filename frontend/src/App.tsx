@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import "./App.module.css";
+// Win2K theme loaded via index.css
 
 const ProtectedRoute = ({ children }: PropsWithChildren) => {
   const { isAuthenticated, loading } = useAuth();
