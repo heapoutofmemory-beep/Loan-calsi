@@ -1,139 +1,140 @@
+/* Win2K ProfilePage styles — uses global win2k classes from index.css */
+
 .profile-page {
   padding: 20px;
   max-width: 600px;
   margin: 0 auto;
+  font-family: 'Tahoma', 'MS Sans Serif', Arial, sans-serif;
+  font-size: 11px;
 }
 
 .profile-container {
-  background: white;
-  padding: 30px;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  padding: 12px;
 }
 
 .profile-container h2 {
-  color: #333;
+  font-size: 13px;
+  font-weight: bold;
+  color: #000080;
   margin-top: 0;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #808080;
+  padding-bottom: 4px;
 }
 
 .message {
-  padding: 12px;
-  margin-bottom: 20px;
-  background: #d4edda;
-  color: #155724;
-  border-radius: 5px;
-  border: 1px solid #c3e6cb;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+  background: #ffffe1;
+  border: 1px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  font-size: 11px;
 }
 
 .profile-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 6px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .form-group label {
-  margin-bottom: 8px;
-  font-weight: 500;
-  color: #333;
+  font-size: 11px;
+  color: #000;
 }
 
 .form-group input {
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 5px;
-  font-size: 14px;
+  background: #ffffff;
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  outline: 1px solid #000000;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 2px 4px;
+  height: 21px;
+  color: #000000;
 }
 
 .form-group input:disabled {
-  background: #f5f5f5;
-  cursor: not-allowed;
+  background: #d4d0c8;
+  color: #808080;
 }
 
 .form-actions {
   display: flex;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 4px;
+  margin-top: 8px;
+  justify-content: flex-end;
 }
 
 .save-btn,
-.cancel-btn {
-  flex: 1;
-  padding: 10px;
-  border: none;
-  border-radius: 5px;
-  font-weight: 500;
+.cancel-btn,
+.edit-btn {
+  background: #d4d0c8;
+  border: 2px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  outline: 1px solid #000000;
+  outline-offset: -2px;
+  font-family: 'Tahoma', Arial, sans-serif;
+  font-size: 11px;
+  padding: 3px 12px;
   cursor: pointer;
-  transition: background 0.3s;
+  min-width: 75px;
+  height: 23px;
+  color: #000000;
 }
 
-.save-btn {
-  background: #28a745;
-  color: white;
+.save-btn:hover,
+.cancel-btn:hover,
+.edit-btn:hover {
+  background: #d4d0c8;
 }
 
-.save-btn:hover:not(:disabled) {
-  background: #218838;
+.save-btn:active,
+.cancel-btn:active,
+.edit-btn:active {
+  border-color: #808080 #ffffff #ffffff #808080;
 }
 
 .save-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.cancel-btn {
-  background: #6c757d;
-  color: white;
-}
-
-.cancel-btn:hover {
-  background: #5a6268;
+  color: #808080;
+  cursor: default;
 }
 
 .profile-display {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .profile-info {
   display: flex;
-  gap: 20px;
-  align-items: center;
+  gap: 10px;
+  align-items: flex-start;
 }
 
 .profile-avatar {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  border: 3px solid #667eea;
+  width: 48px;
+  height: 48px;
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
 }
 
 .profile-info p {
-  margin: 8px 0;
-  color: #333;
+  margin: 3px 0;
+  font-size: 11px;
+  color: #000;
 }
 
 .profile-info strong {
-  color: #555;
-}
-
-.edit-btn {
-  padding: 10px 20px;
-  background: #667eea;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: background 0.3s;
-}
-
-.edit-btn:hover {
-  background: #5568d3;
+  color: #000;
 }
